@@ -1,0 +1,115 @@
+{# =============================================================================
+  lattinedbirra / app/templates/base.html
+  Template BASE: ogni altra pagina lo estende con {% extends "base.html" %}.
+  Contiene: testa HTML, barra di navigazione, banner messaggi/errore,
+  contenitore principale e i tag <script> (scanner codici + funzioni JS).
+  Qui non ci sono dati: arrivano dal blocco {% block content %}.
+  #}
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <!-- Viewport: la pagina è responsive su cellulare (importante per la webcam) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Lattine di Birra{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+{# --- Barra di navigazione principale --- #}
+<header class="navbar">
+  <a class="logo" href="/">🍺 Lattine di Birra</a>
+
+  {# --- AUTENTICAZIONE ----------------------------------------------------
+     Comparisce solo con AUTH_MODE diverso da "none": auth_attivo è un
+     globale Jinja impostato in app/templating.py (cambia solo riavviando
+     l'app, perché sta nel .env), quindi con l'autenticazione disattivata
+     la navbar resta IDENTICA a prima di introdurre il login.
+
+     Sta FUORI da <nav>: lì dentro ci sono i tre pulsanti della riga
+     mobile (Elenco | Nuova birra | Scansiona), e un quarto elemento li
+     farebbe stringere tutti e quattro (vedi sezione 12 di style.css). #}
+  {% if auth_attivo %}
+    <div class="autenticazione">
+      {% if utente %}
+        <span class="nav-utente" title="Ruolo: {{ utente.ruolo }}">👤 {{ utente.username }}</span>
+        {# Form HTML: il logout funziona anche senza JavaScript.
+           Il server cancella la riga in sessions e rimuove il cookie. #}
+        <form method="post" action="/logout" class="form-logout">
+          <button type="submit" class="btn">Esci</button>
+        </form>
+      {% else %}
+        <a href="/login" class="btn">Accedi</a>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <nav>
+    <a href="/">Elenco</a>
+    <a href="/birra/nuova" class="btn-primario">+ Nuova birra</a>
+    {# Pulsante scansione: il handler è in static/js/app.js #}
+    <button type="button" id="btn-apri-scansione" class="btn"><span class="icona-nav" aria-hidden="true">📷</span> Scansiona codice</button>
+  </nav>
+</header>
+
+<main class="contenitore">
+
+  {# --- Banner di feedback (dopo un redirect con ?messaggio= o ?errore=) --- #}
+  {% if errore %}
+    <div class="banner banner-errore" role="alert">{{ errore }}</div>
+  {% endif %}
+  {% if messaggio %}
+    <div class="banner banner-ok" role="status">{{ messaggio }}</div>
+  {% endif %}
+
+  {# Le pagine figlie riempiono questo blocco #}
+  {% block content %}{% endblock %}
+</main>
+
+{# =============================================================================
+   MODALE SCANSIONE CODICE
+   Contenitore nascosto (hidden) che viene mostrato dal JS quando l'utente
+   preme "Scansiona codice". Dentro c'è:
+     - #reader   -> il box dove html5-qrcode proietta il video della webcam
+     - .file-btn-grande -> alternativa: caricare una foto già scattata
+       del codice (pulsante file centrato e più grande)
+   Il JavaScript dietro questo markup sta in static/js/app.js
+   #}
+<div id="modale-scansione" class="modale" hidden>
+  <div class="modale-contenuto">
+    <div class="modale-testa">
+      <h2>Scansiona codice a barre / QR</h2>
+      <button type="button" id="btn-chiudi-scansione" class="btn" aria-label="Chiudi">✕</button>
+    </div>
+    <p class="istruzioni">Inquadra il codice sulla lattina. Appena viene letto,
+       verrai portato alla scheda della birra (o al form se non esiste ancora).</p>
+    {# Contenitore per la webcam dello scanner #}
+    <div id="reader"></div>
+    {# Alternative: scansione da una foto già scattata del dispositivo.
+       Il pulsante usa le stesse classi di "Carica foto" (.btn .file-btn)
+       ed è inoltre CENTRATO e PIÙ GRANDE (classe .file-btn-grande):
+       qui dentro è l'azione principale, dopo la webcam.
+       La decodifica la fa il SERVER: il JS invia l'immagine a
+       POST /api/codice (pyzbar/libzbar) invece di tentare con la
+       libreria JS, che sulle foto reali non riusciva a leggere. #}
+    <p class="alternativa">Oppure carica una foto del codice:</p>
+    <label class="btn file-btn file-btn-grande">
+      📁 Carica foto del codice
+      <input type="file" id="file-scansione" accept="image/*" hidden>
+    </label>
+    <p id="stato-scansione" class="istruzioni"></p>
+  </div>
+</div>
+
+{#
+  LIBRERIA ESTERNA: html5-qrcode (scanner barcode/QR nel browser).
+  Scaricata in static/vendor/ e servita dal nostro server (nessuna CDN
+  esterna: l'app funziona anche offline).
+  Documentata in docs/README.md alla sezione "Dipendenze esterne".
+#}
+<script src="/static/vendor/html5-qrcode.min.js"></script>
+{# Nostro JavaScript: webcam, upload foto, scanner codici #}
+<script src="/static/js/app.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,15 @@
+# Segreti: mai versionare il file .env con le credenziali reali
+.env
+
+# Foto elaborate (rigenerate/aggiungibili da zero)
+data/foto/*
+!data/foto/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Sistema / editor
+.DS_Store

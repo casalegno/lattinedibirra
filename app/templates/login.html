@@ -1,0 +1,78 @@
+{# =============================================================================
+  lattinedbirra / app/templates/login.html
+  Pagina di accesso (estende base.html: ha navbar, banner e contenitore).
+
+  Variabili che arrivano dalle rotte in app/routers/auth.py:
+    errore         -> messaggio da mostrare (stringa vuota se tutto ok)
+    prossimo       -> URL a cui tornare dopo il login, già validato lato
+                      server (protezione dagli open redirect)
+    utente         -> sempre None qui: se c'e' gia' un utente loggato la
+                      rotta fa un redirect prima di renderizzare
+    nessun_account -> True se AUTH_MODE=local e la tabella users e' vuota
+                      (serve per dire all'utente come creare il primo)
+    disattivato    -> True se AUTH_MODE=none (nessun login richiesto)
+
+  Il form e' un POST HTML normale: funziona SENZA JavaScript. Il server
+  imposta il cookie del token e risponde con un redirect 303.
+  #}
+{% extends "base.html" %}
+
+{% block title %}Accedi — Lattine di Birra{% endblock %}
+
+{% block content %}
+<h1>Accedi</h1>
+
+{% if disattivato %}
+  <div class="banner banner-ok">
+    L'autenticazione è <strong>disattivata</strong> in questo progetto
+    (<code>AUTH_MODE=none</code> nel file <code>.env</code>): nessun login
+    è richiesto e questa pagina non serve.
+  </div>
+  <p class="istruzioni">
+    Per attivarla imposta <code>AUTH_MODE=local</code> nel <code>.env</code>,
+    fai <code>docker compose up -d</code> e crea il primo account con
+    <code>docker compose exec webapp python scripts/crea_utente.py</code>.
+  </p>
+  <div class="azioni-form">
+    <a class="btn btn-primario" href="{{ prossimo }}">Torna indietro</a>
+  </div>
+
+{% else %}
+
+  {% if errore %}
+    <div class="banner banner-errore" role="alert">{{ errore }}</div>
+  {% endif %}
+
+  {% if nessun_account %}
+    <div class="banner banner-ok">
+      Non esiste ancora <strong>nessun account</strong>: creane uno con
+      <code>docker compose exec webapp python scripts/crea_utente.py</code>
+    </div>
+  {% endif %}
+
+  <form method="post" action="/login" class="form-login">
+    {# Dove tornare dopo il login. Il server lo ha già validato quando ha
+       renderizzato la pagina, qui passa solo come campo nascosto. #}
+    <input type="hidden" name="next" value="{{ prossimo }}">
+
+    <label for="username">Nome utente
+      <input type="text" id="username" name="username" required
+             autocomplete="username" autocapitalize="none" spellcheck="false"
+             autofocus placeholder="es. mario">
+    </label>
+
+    <label for="password">Password
+      <input type="password" id="password" name="password" required
+             autocomplete="current-password">
+    </label>
+
+    <div class="azioni-form">
+      <button type="submit" class="btn btn-primario">Accedi</button>
+      <a class="btn" href="{{ prossimo }}">Annulla</a>
+    </div>
+  </form>
+
+  <p class="istruzioni">Dopo l'accesso torni da <code>{{ prossimo }}</code>.</p>
+
+{% endif %}
+{% endblock %}

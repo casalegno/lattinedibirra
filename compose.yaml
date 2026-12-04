@@ -1,0 +1,119 @@
+# =============================================================================
+# lattinedibirra / compose.yaml
+# -----------------------------------------------------------------------------
+# Due servizi che condividono la STESSA immagine Docker (stesso Dockerfile):
+#
+#   1. webapp        -> FastAPI + Jinja2: interfaccia HTML "server-rendered",
+#                       collegata al Postgres ESISTENTE (parametri in .env)
+#   2. image-service -> microservizio Python dedicato all'elaborazione foto:
+#                       ridimensionamento + conversione WebP (e in futuro
+#                       rimozione sfondo, tramite processor intercambiabile)
+#
+# Volume condiviso:
+#   ./data/foto  ->  montato in /data/foto in ENTRAMBI i servizi.
+#   L'image-service CI SCRIVE le WebP elaborate, la webapp CI LEGGE per
+#   servirle al browser tramite lo static mount /foto.
+#
+# Database:
+#   Nessun container Postgres: ci si collega a un'istanza GIA' ESISTENTE.
+#   Host/porta/db/utente/password arrivano dal file .env (PGHOST, PGPORT,
+#   PGDATABASE, PGUSER, PGPASSWORD). Se Postgres gira sulla macchina host,
+#   usa PGHOST=host.docker.internal (l'extra_hosts qui sotto lo risolve).
+# =============================================================================
+
+services:
+  # --------------------------------------------------------------------------
+  # Webapp principale (interfaccia utente)
+  # --------------------------------------------------------------------------
+  webapp:
+    build:
+      context: .
+    image: lattinedibirra:latest
+    container_name: lattinedibirra-webapp
+    # uvicorn è il server ASGI che esegue l'applicazione FastAPI
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    env_file:
+      - .env # PG*, porte, parametri foto, permessi
+    environment:
+      # Dentro il container la cartella delle foto è sempre /data/foto
+      PHOTO_DIR: /data/foto
+    ports:
+      # "porta_esterna:porta_interna" -> da fuori: ${WEBAPP_PORT:-6060}
+      - "${WEBAPP_PORT:-6060}:8000"
+    volumes:
+      - ./data/foto:/data/foto
+    extra_hosts:
+      # Permette di raggiungere un Postgres installato sulla macchina host
+      # con PGHOST=host.docker.internal (funziona su Linux con Docker >= 20.10)
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - image-service # la webapp inoltra le foto a questo servizio
+    restart: unless-stopped
+    # La webapp deve raggiungere il container Postgres ESISTENTE, che vive
+    # sulla rete esterna "bridgeSiges" e NON espone porte sull'host:
+    # per questo PGHOST nel .env vale "postgres" (il nome del container).
+    # La rete "default" resta per parlare con l'image-service.
+    networks:
+      - default
+      - bridgeSiges
+    healthcheck:
+      # In assenza di curl nel base image python:3.12-slim usiamo urllib
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # --------------------------------------------------------------------------
+  # Microservizio di elaborazione foto (resize + WebP)
+  # --------------------------------------------------------------------------
+  image-service:
+    build:
+      context: . # stesso contesto -> stessa immagine di webapp
+    image: lattinedibirra:latest
+    container_name: lattinedbirra-image-service
+    command: uvicorn image_service.main:app --host 0.0.0.0 --port 8001
+    env_file:
+      - .env
+    environment:
+      PHOTO_DIR: /data/foto
+    ports:
+      # Esposto solo per comodità di test (curl); la webapp lo raggiunge
+      # in via interna tramite il nome servizio: http://image-service:8001
+      - "${IMAGE_SERVICE_PORT:-6061}:8001"
+    volumes:
+      - ./data/foto:/data/foto
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+# =============================================================================
+# RETI
+# =============================================================================
+networks:
+  # Rete interna a questo progetto (webapp <-> image-service): creata da compose
+  default:
+
+  # Rete ESTERNA creata da un altro progetto, dove gira il container
+  # "postgres" (PostgreSQL esistente). external=true = compose non la crea
+  # né la elimina: la usa così com'è.
+  bridgeSiges:
+    external: true

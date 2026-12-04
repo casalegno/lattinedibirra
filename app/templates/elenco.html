@@ -1,0 +1,118 @@
+{# =============================================================================
+  lattinedbirra / app/templates/elenco.html
+  Pagina principale: elenco delle birre con ricerca e filtri.
+  Estende base.html (eredita navbar e banner).
+  Variabili ricevute dalla rotta GET /:
+    birre               -> lista delle birre (con media voti)
+    opzioni             -> styles/breweries/locations per i menu tendina
+    valori_correnti     -> filtri attivi, per rimetterli nei campi
+  #}
+{% extends "base.html" %}
+{% from "_macro_stelle.html" import stelle %}
+
+{% block title %}Elenco birre — Lattine di Birra{% endblock %}
+
+{% block content %}
+<h1>Le mie birre</h1>
+
+{# --- Form di ricerca/filtri: method GET, i parametri finiscono nella URL ---
+
+   ATTENZIONE: non c'e' un pulsante "Filtra": i filtri si applicano DA SOLI
+   appena cambiano (menu a tendina -> subito; campo testo -> dopo una
+   breve pausa). E' gestito da inizializzaFiltri() in static/js/app.js,
+   che scarica solo i nuovi risultati e li inserisce al posto dei vecchi.
+   Conseguenza: SENZA JS i filtri non funzionano (come foto e scansione).
+   Il form resta comunque un GET standard, quindi la URL resta sempre
+   leggibile, copiabile e archiviabile nei preferiti.
+   #}
+<form class="filtri" method="get" action="/">
+  <input type="text" name="q" placeholder="Cerca per nome o birrificio…"
+         value="{{ valori_correnti.q }}">
+
+  <select name="stile">
+    <option value="">Tutti gli stili</option>
+    {% for s in opzioni.styles %}
+      <option value="{{ s.id }}" {% if valori_correnti.stile == s.id %}selected{% endif %}>
+        {{ s.nome }}{% if s.ebc %} (EBC {{ s.ebc }}){% endif %}
+      </option>
+    {% endfor %}
+  </select>
+
+  <select name="birrificio">
+    <option value="">Tutti i birrifici</option>
+    {% for b in opzioni.breweries %}
+      <option value="{{ b.id }}" {% if valori_correnti.birrificio == b.id %}selected{% endif %}>
+        {{ b.nome }}{% if b.citta %} ({{ b.citta }}){% endif %}
+      </option>
+    {% endfor %}
+  </select>
+
+  <select name="location">
+    <option value="">Tutte le location</option>
+    {% for l in opzioni.locations %}
+      <option value="{{ l.id }}" {% if valori_correnti.location == l.id %}selected{% endif %}>
+        {{ l.nome }}
+      </option>
+    {% endfor %}
+  </select>
+
+  {# Un solo pulsante: azzera tutto. Quello di prima "Filtra" non serve
+     piu' perche' i filtri partono da soli (vedi il commento qui sopra).
+     type="button" (non submit): il JS pulisce i campi e aggiorna i
+     risultati senza navigare altrove. #}
+  <button type="button" id="btn-azzera" class="btn">↺ Azzera filtri</button>
+</form>
+
+{# --- Elenco: se non ci sono birre, messaggio amichevole ---
+   .risultati e' il contenitore che il JS sostituisce quando un filtro
+   cambia (vedi inizializzaFiltri): contiene TUTTO cio' che dipende dai
+   filtri, quindi navbar, titolo e banner non vengono toccati.
+   aria-live="polite" avvisa i lettori di schermo che l'elenco e' cambiato
+   anche se la pagina non e' stata ricaricata. --- #}
+<div class="risultati" aria-live="polite">
+{% if not birre %}
+  <p class="vuoto">
+    Nessuna birra trovata.
+    <a href="/birra/nuova">Registrane la prima</a>
+    oppure
+    <button type="button" id="btn-apri-scansione-inline" class="link-btn"
+            onclick="document.getElementById('btn-apri-scansione').click()">
+      scansiona un codice
+    </button>.
+  </p>
+{% else %}
+  <ul class="griglia-birre">
+    {% for birra in birre %}
+    <li class="card-birra">
+      <a href="/birra/{{ birra.id }}" class="card-link">
+        {# Foto: se manca si mostra un placeholder grafico con emoji #}
+        {% if birra.foto_path %}
+          <img class="foto-card" src="{{ birra.foto_path }}" alt="Foto di {{ birra.nome }}" loading="lazy">
+        {% else %}
+          <div class="foto-card foto-mancante" aria-hidden="true">🍺</div>
+        {% endif %}
+
+        <div class="card-info">
+          <h3>{{ birra.nome }}</h3>
+          <p class="sottotitolo">
+            {{ birra.birrificio or "Birrificio sconosciuto" }}
+            {% if birra.stile %} · {{ birra.stile }}{% endif %}
+            {% if birra.abv %} · {{ birra.abv }}%{% endif %}
+          </p>
+          {# Stelle + numero recensioni (se non ci sono voti, nessuna stella) #}
+          <p class="riga-voti">
+            {% if birra.n_recensioni > 0 %}
+              {{ stelle(birra.media_voti) }}
+              <span class="n-voti">({{ birra.n_recensioni }})</span>
+            {% else %}
+              <span class="nessun-voto">ancora non recensita</span>
+            {% endif %}
+          </p>
+        </div>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+</div>
+{% endblock %}

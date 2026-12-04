@@ -1,0 +1,337 @@
+{# =============================================================================
+  lattinedbirra / app/templates/form_birra.html
+  Form di INSERIMENTO e MODIFICA (stesso template per entrambi).
+
+  Riceve dalla rotta:
+    birra   -> None = modalità inserimento | dict = modalità modifica
+    valori  -> i valori da pre-popolare (submit fallito oppure dati attuali)
+    opzioni -> liste per i <datalist> (stili, birrifici, location)
+    errore  -> eventuale messaggio di errore (mostrato da base.html)
+
+  LOGICA DEI CAMPI:
+    - stile            -> menu a tendina (select) con gli id della tabella
+      styles, che contiene i 14 stili di riferimento con SRM ed EBC.
+      Ogni opzione porta data-ebc/data-srm: servono al JS per collegare
+      lo stile al campo "Colore" (e viceversa)
+    - location         -> datalist di testo: valore esistente OPPURE nuovo
+      (al salvataggio il server crea la riga mancante, vedi repo._id_per_nome)
+    - birrificio       -> menu a tendina (select) con gli id esistenti, più
+      un pulsante «+» che apre una modale a schermo intero per crearne uno
+      nuovo (POST /api/birrifici, gestito da static/js/app.js)
+    - colore           -> range a 12 tacche della scala EBC (app/palette.py);
+      il server salva il testo "EBC 25", non l'indice
+  #}
+{% extends "base.html" %}
+
+{% block title %}
+  {% if birra %}Modifica {{ birra.nome }}{% else %}Nuova birra{% endif %} — Lattine di Birra
+{% endblock %}
+
+{% block content %}
+<h1>{% if birra %}Modifica: {{ birra.nome }}{% else %}Registra nuova birra{% endif %}</h1>
+
+<form class="form-birra" method="post"
+      action="{% if birra %}/birra/{{ birra.id }}/modifica{% else %}/birra/nuova{% endif %}">
+
+  {# --- CAMPO OBBLIGATORIO: nome --- #}
+  <label for="nome">Nome birra *
+    <input type="text" id="nome" name="nome" required
+           value="{{ valori.get('nome', '') }}" placeholder="es. Hoppy Hour IPA">
+  </label>
+
+  {# =============================================================================
+     BIRRIFICIO: un MENU A TENDINA (select) + pulsante «+» PER UNO NUOVO
+
+     A differenza di stile e location (testo libero con datalist), qui il
+     valore scelto è un ID: il <select> invia name="birrificio_id" e il
+     server salva direttamente quel numero nella colonna beers.birrificio_id.
+
+     Accanto al menu c'è un pulsante «+» che apre una MODALE A SCHERMO INTERO
+     (il markup sta DOPO il </form>, in fondo a questo template: HTML non
+     consente form annidati). Il JavaScript la salva via POST /api/birrifici,
+     aggiunge la voce al menu e la seleziona, senza ricaricare la pagina.
+     #}
+  <fieldset>
+    <legend>Birrificio</legend>
+    <div class="campo-birrificio">
+      <label for="birrificio_id">Scegli un birrificio
+        <select id="birrificio_id" name="birrificio_id">
+          {# Opzione vuota: il birrificio resta facoltativo #}
+          <option value="">— Nessun birrificio —</option>
+          {% for b in opzioni.breweries %}
+            {# |int rende il confronto sicuro sia che il valore arrivi dal
+               database (intero) sia da un re-render del form (stringa) #}
+            <option value="{{ b.id }}"
+                    {% if valori.get('birrificio_id')|int == b.id %}selected{% endif %}>
+              {{ b.nome }}{% if b.citta %} ({{ b.citta }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      {# type="button" -> NON invia il form principale, apre solo la modale #}
+      <button type="button" id="btn-apri-birrificio" class="btn btn-piu"
+              aria-haspopup="dialog" title="Aggiungi un nuovo birrificio"
+              aria-label="Aggiungi un nuovo birrificio">+</button>
+    </div>
+    <small>Nel menu ci sono i birrifici già registrati. Premi «+» per
+           aggiungerne uno nuovo: nome, città e nazione in una finestra
+           a schermo intero.</small>
+  </fieldset>
+
+  {# =============================================================================
+     STILE: un MENU A TENDINA (select), non più testo libero.
+
+     Il valore inviato è un ID (name="stile_id"), come per il birrificio:
+     il server salva direttamente quel numero in beers.stile_id.
+
+     Le opzioni arrivano dalla tabella styles (i 14 stili di riferimento,
+     popolati da scripts/init_schema.sql, ordinati per EBC crescente).
+     Il testo dell'opzione riporta l'EBC per rendere distinti i tre "Stout".
+
+     I data-ebc / data-srm sono letti da static/js/app.js per il
+     COLLEGAMENTO con il campo "Colore" più sotto:
+       scegli lo stile  -> il range salta al colore più vicino
+       muovi il range   -> il menu si sposta sullo stile più vicino
+     #}
+  <label for="stile_id">Stile
+    <select id="stile_id" name="stile_id">
+      <option value="">— Nessuno stile —</option>
+      {% for s in opzioni.styles %}
+        <option value="{{ s.id }}"
+                {% if s.ebc %}data-ebc="{{ s.ebc }}" data-srm="{{ s.srm }}"{% endif %}
+                {% if valori.get('stile_id')|int == s.id %}selected{% endif %}>
+          {{ s.nome }}{% if s.ebc %} (EBC {{ s.ebc }}){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+    <small>Gli stili senza EBC sono quelli inseriti in precedenza come testo
+           libero: non partecipano al collegamento con il colore.</small>
+  </label>
+
+  {# --- CODICE: pre-popolato dalla scansione (parametro ?codice=) --- #}
+  <label for="codice">Codice a barre / QR
+    <input type="text" id="codice" name="codice"
+           value="{{ valori.get('codice', '') }}" placeholder="es. 8012345678901">
+    <small>Il codice identifica la birra: se già presente nel database, la
+           scansione porta direttamente alla scheda esistente.</small>
+  </label>
+
+  {# --- CARATTERISTICHE (campi comuni) --- #}
+  <div class="riga-due">
+    <label for="abv">Gradazione ABV (%)
+      <input type="number" id="abv" name="abv" step="0.1" min="0" max="100"
+             value="{{ valori.get('abv', '') }}" placeholder="es. 5.2">
+    </label>
+    <label for="formato">Formato lattina
+      <input type="text" id="formato" name="formato"
+             value="{{ valori.get('formato', '') }}" placeholder="es. 33cl">
+    </label>
+  </div>
+
+  {# =============================================================================
+     COLORE: un RANGE a 12 tacche della scala EBC (da birra chiara a nera).
+
+     I 12 colori vivono in app/palette.py (unica fonte di verità): da lì
+     arrivano sia il gradiente della pista sia i dati per l'anteprima.
+     Il campo invia l'INDICE (0-11) in name="colore_indice": è il server
+     a convertirlo nel testo salvato nel DB ("EBC 25"), così la colonna
+     resta leggibile rileggendo la tabella.
+
+     - value            -> posizione iniziale calcolata dal server
+     - style --gradiente-> la stringa linear-gradient(...) per la pista
+     - data-colori      -> JSON dei 12 colori, letto dal JS per l'anteprima
+     #}
+  {% set idx = indice_colore(valori) %}
+  <div class="campo-colore">
+    <label for="colore_indice">Colore (EBC)
+      <input type="range" id="colore_indice" name="colore_indice"
+             class="range-colore"
+             min="0" max="{{ (palette | length) - 1 }}" step="1"
+             value="{{ idx }}"
+             data-colori='{{ palette | tojson }}'
+             style="--gradiente: {{ gradiente_colore }}">
+      {# datalist: il browser disegna una tacca per ogni opzione #}
+      <datalist id="tappe-colore">
+        {% for c in palette %}<option value="{{ loop.index0 }}"></option>{% endfor %}
+      </datalist>
+    </label>
+
+    {# Anteprima: pallino del colore + etichetta "EBC 25 — Medium Amber".
+       Il server la renderizza già giusta; il JS la aggiorna mentre si
+       trascina (static/js/app.js, inizializzaSelettoreColore). #}
+    <div class="anteprima-colore">
+      <span class="campioncino" id="campioncino-colore"
+            style="background: {{ palette[idx].hex }}"></span>
+      <span id="etichetta-colore">EBC {{ palette[idx].ebc }} — {{ palette[idx].nome }}</span>
+    </div>
+    {# Mostra lo stile collegato alla posizione corrente del cursore:
+       aggiornato dal JS mentre si trascina (sezione 5 di app.js) #}
+    <small id="link-stile" class="link-stile"></small>
+    <small>Da birra chiara (sinistra) a nera (destra): 12 tacche della
+           scala EBC, campionate dalla tavola di riferimento.</small>
+  </div>
+
+  <label for="descrizione">Descrizione / note
+    <textarea id="descrizione" name="descrizione" rows="3"
+              placeholder="Sapore, aromi, impressioni…">{{ valori.get('descrizione', '') }}</textarea>
+  </label>
+
+  {# --- DATI DI ACQUISTO --- #}
+  <div class="riga-tre">
+    <label for="data_acquisto">Data acquisto
+      {# input[type=date]: il browser mostra un calendario #}
+      <input type="date" id="data_acquisto" name="data_acquisto"
+             value="{{ valori.get('data_acquisto', '') }}">
+    </label>
+    <label for="prezzo_acquisto">Prezzo acquisto (€)
+      <input type="number" id="prezzo_acquisto" name="prezzo_acquisto"
+             step="0.01" min="0"
+             value="{{ valori.get('prezzo_acquisto', '') }}" placeholder="es. 3.50">
+    </label>
+    <label for="location">Location
+      <input type="text" id="location" name="location" list="lista-location"
+             value="{{ valori.get('location', '') }}" placeholder="es. Cantina">
+      <datalist id="lista-location">
+        {% for l in opzioni.locations %}
+          <option value="{{ l.nome }}"></option>
+        {% endfor %}
+      </datalist>
+    </label>
+  </div>
+
+  {# =============================================================================
+     FOTO: webcam + upload file
+     Il JS in static/js/app.js:
+       1. apre la webcam e fa lo scatto -> invia a /api/foto
+       2. oppure legge un file scelto dall'utente -> stessa rotta
+       3. scrive il percorso ricevuto nel campo nascosto foto_path
+       4. mostra l'anteprima. Il form invia foto_path come tutti gli altri campi.
+     #}
+  <fieldset class="box-foto">
+    <legend>Foto della lattina</legend>
+
+    {# Campo nascosto: il percorso WebP prodotto dall'image-service #}
+    <input type="hidden" name="foto_path" id="foto_path"
+           value="{{ valori.get('foto_path', '') or '' }}">
+
+    <div class="anteprima">
+      {% if valori.get('foto_path') %}
+        <img id="img-anteprima" src="{{ valori.foto_path }}" alt="Foto attuale della birra">
+      {% else %}
+        <img id="img-anteprima" src="" alt="" hidden>
+        <div id="anteprima-vuota" class="foto-card foto-mancante" aria-hidden="true">🍺</div>
+      {% endif %}
+    </div>
+
+    <div class="pulsanti-foto">
+      {# DESKTOP: apre la webcam nel browser. Su mobile è nascosto dalla
+         classe .solo-desktop: lì la fotocamera si apre col pulsante
+         marrone qui sotto (fotocamera di sistema, più comoda). #}
+      <button type="button" id="btn-webcam" class="btn solo-desktop">📷 Scatta con la webcam</button>
+
+      {# CARICA FOTO: un vero <button>, così si ALLINEA agli altri
+         pulsanti della riga.
+
+         Perché non una <label class="btn"> che avvolge l'input (il modo
+         "senza JS" di aprire il selettore)? Perché un <label> dentro il
+         form eredita anche gli stili di `form label` (style.css):
+         font-weight:600 e, soprattutto, margin-bottom:.8rem, che .btn NON
+         sovrascrive. Dentro .pulsanti-foto (flex, align-items:center) quel
+         margine inferiore faceva da zoccolo: la scatola del pulsante
+         veniva centrata CON il margine, quindi il bordo reale saliva di
+         circa la metà (6px) rispetto ai bottoni veri.
+
+         Il click fa .click() sull'input[type=file] nascosto qui sotto
+         (collegato in app.js): è il SISTEMA OPERATIVO a proporre le
+         sorgenti possibili (file manager, galleria, fotocamera), quindi
+         nessuna modale nostra. L'input NON può stare dentro il <button>:
+         HTML non ammette contenuto interattivo annidato e il click
+         verrebbe mangiato.
+
+         NIENTE capture="environment": con quell'attributo il sistema
+         aprirebbe d'obbligo la fotocamera invece di far scegliere.
+         type="button" è obbligatorio: dentro un <form> un <button> senza
+         type è di default type="submit" e manderebbe il form. #}
+      <button type="button" id="btn-carica" class="btn">📁 Carica foto</button>
+      <input type="file" id="file-foto" accept="image/*" hidden>
+
+      {# FOTOCAMERA / SCATTO — due ruoli diversi, scelti in app.js:
+         DESKTOP: cattura un fotogramma dal <video> qui sotto (resta
+                  nascosto finché la webcam non è aperta)
+         MOBILE:  apre la fotocamera di SISTEMA (#foto-camera) e lo scatto
+                  torna come un file qualsiasi. Deve SEMPRE essere visibile:
+                  ci pensa il CSS qui sotto, indipendentemente dall'hidden. #}
+      <button type="button" id="btn-scatta" class="btn btn-primario" hidden>Scatta!</button>
+
+      {# DESKTOP: ferma la webcam (sulla mobile la webcam non parte mai) #}
+      <button type="button" id="btn-ferma-webcam" class="btn solo-desktop" hidden>Annulla</button>
+
+      {# Input nascosto usato dal pulsante marrone «Scatta!» su mobile:
+         capture="environment" è l'attributo che fa aprire direttamente la
+         FOTOCAMERA di sistema (scatto immediato, senza chiedere nulla).
+         Il listener "change" è lo stesso dello input qui sopra:
+         fileScelto() in static/js/app.js. #}
+      <input type="file" id="foto-camera" accept="image/*" capture="environment" hidden>
+    </div>
+
+    {# Video della webcam: nascosto finché non si preme "Scatta con la webcam" #}
+    <video id="video-webcam" playsinline autoplay hidden></video>
+    <p id="stato-foto" class="istruzioni"></p>
+  </fieldset>
+
+  <div class="azioni-form">
+    <button type="submit" class="btn btn-primario">
+      {% if birra %}Salva modifiche{% else %}Registra birra{% endif %}
+    </button>
+    <a class="btn" href="{% if birra %}/birra/{{ birra.id }}{% else %}/{% endif %}">Annulla</a>
+  </div>
+</form>
+
+{# =============================================================================
+   MODALE FULLSCREEN «NUOVO BIRRIFICIO»
+
+   Contenitore nascosto (hidden) mostrato dal JS quando si preme il pulsante
+   «+» accanto al menu dei birrifici. Sta FUORI dal form principale sopra:
+   dentro contiene un form tutto suo, e HTML non permette form annidati.
+
+   Classe extra .modale-fullscreen: la rende a schermo intero invece che
+   centrata (vedi sezione 11 dello style.css).
+
+   Il JavaScript che la gestisce è in static/js/app.js, sezione 3.
+   #}
+<div id="modale-birrificio" class="modale modale-fullscreen" hidden>
+  <div class="modale-contenuto">
+    <div class="modale-testa">
+      <h2>➕ Nuovo birrificio</h2>
+      <button type="button" id="btn-chiudi-birrificio" class="btn"
+              aria-label="Chiudi">✕</button>
+    </div>
+    <p class="istruzioni">Inserisci i dati del birrificio. Al salvataggio la
+       nuova voce compare nel menu della scheda ed è già selezionata.</p>
+
+    {# Form separato: il JS lo invia via fetch a POST /api/birrifici #}
+    <form id="form-nuovo-birrificio">
+      <label for="bf-nome">Nome birrificio *
+        <input type="text" id="bf-nome" name="nome" required
+               placeholder="es. Birrificio X" autocomplete="off">
+      </label>
+      <div class="riga-due">
+        <label for="bf-citta">Città
+          <input type="text" id="bf-citta" name="citta"
+                 placeholder="es. Milano" autocomplete="off">
+        </label>
+        <label for="bf-nazione">Nazione
+          <input type="text" id="bf-nazione" name="nazione"
+                 placeholder="es. Italia" autocomplete="off">
+        </label>
+      </div>
+      <div class="azioni-form">
+        <button type="submit" class="btn btn-primario">Salva birrificio</button>
+        <button type="button" id="btn-annulla-birrificio" class="btn">Annulla</button>
+      </div>
+      {# Messaggi di errore mostrati SENZA chiudere la modale #}
+      <p id="stato-birrificio" class="istruzioni" role="status"></p>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{# =============================================================================
+  lattinedbirra / app/templates/_macro_stelle.html
+  Macro (snippet riusabile) per disegnare le stelle del voto.
+
+  Uso:  {{ stelle(media) }}           -> "★★★★☆"  (arrotondato)
+  `media` può essere un float (es. 4.3) oppure un intero.
+  La scala è 1-5 stelle intere (requisito).
+  Le stelle piene sono calcolate arrotondando: 4.3 -> 4 piene + 1 vuota.
+  #}
+{% macro stelle(media, max=5) -%}
+  {# Arrotondamento per eccesso se >= .5 (comportamento "alla francese") #}
+  {% set piene = (media | round(0, 'ceil')) | int %}
+  {% if piene < 0 %}{% set piene = 0 %}{% endif %}
+  {% if piene > max %}{% set piene = max %}{% endif %}
+  <span class="stelle" title="{{ media }} / {{ max }}" aria-label="Voto {{ media }} su {{ max }}">
+    {%- for i in range(max) -%}
+      {%- if i < piene -%}★{%- else -%}☆{%- endif -%}
+    {%- endfor -%}
+  </span>
+{%- endmacro %}

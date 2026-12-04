@@ -1,0 +1,447 @@
+/* =============================================================================
+   lattinedbirra / app/static/css/style.css
+   Foglio di stile unico dell'applicazione.
+   Organizzazione:
+     1. variabili (colori, font)
+     2. reset base + layout
+     3. navbar
+     4. banner messaggi
+     5. bottoni
+     6. elenco birre (card)
+     7. form (inserimento/modifica) + datalist + range colore EBC
+       + pulsanti foto (desktop/mobile)
+     8. foto (webcam/anteprima)
+     9. dettaglio birra + tabelle
+    10. recensioni + stelle radio
+    11. modali (scansione codice, nuovo birrificio fullscreen)
+        + pulsante file grande e centrato (.file-btn-grande)
+    12. mobile (<= 640px)
+   ============================================================================= */
+
+/* --- 1. Variabili: colori e font definiti una volta sola --- */
+:root {
+  --colore-sfondo: #f6f1e7;      /* sfondo pagina, tono "birra chiara" */
+  --colore-testo: #2b2118;
+  --colore-primario: #b06f2a;    /* arancio malto */
+  --colore-primario-scuro: #8f571d;
+  --colore-card: #ffffff;
+  --colore-bordo: #e3d8c6;
+  --colore-ok: #2e7d32;
+  --colore-errore: #c62828;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* --- 2. Reset base + layout --- */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  background: var(--colore-sfondo);
+  color: var(--colore-testo);
+  line-height: 1.5;
+}
+
+/* Contenitore centrale: max 1000px, centrato con margini laterali */
+.contenitore {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 1.2rem;
+}
+
+h1 { font-size: 1.7rem; margin-top: 0.5rem; }
+h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 2px solid var(--colore-bordo); padding-bottom: .3rem; }
+
+a { color: var(--colore-primario-scuro); }
+
+code {
+  background: #efe7d8;
+  padding: .1rem .4rem;
+  border-radius: 4px;
+  font-family: ui-monospace, monospace;
+}
+
+/* --- 3. Navbar --- */
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .7rem 1.2rem;
+  background: var(--colore-primario);
+  color: #fff;
+}
+.navbar .logo { font-weight: 700; color: #fff; text-decoration: none; font-size: 1.1rem; }
+.navbar nav { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.navbar nav a { color: #fff; text-decoration: none; padding: .35rem .7rem; border-radius: 6px; }
+.navbar nav a:hover { background: rgba(255,255,255,.18); }
+
+/* --- 4. Banner di feedback (successo/errore dopo un redirect) --- */
+.banner { padding: .7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-weight: 500; }
+.banner-ok      { background: #e5f4e6; color: var(--colore-ok); border: 1px solid #bfe3c2; }
+.banner-errore  { background: #fdeaea; color: var(--colore-errore); border: 1px solid #f5c6c6; }
+
+/* --- 5. Bottoni --- */
+.btn {
+  display: inline-block;
+  padding: .45rem .9rem;
+  border: 1px solid var(--colore-bordo);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--colore-testo);
+  font-size: .95rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:hover { background: #f1e9db; }
+.btn-primario {
+  background: var(--colore-primario);
+  border-color: var(--colore-primario);
+  color: #fff;
+}
+.btn-primario:hover { background: var(--colore-primario-scuro); }
+.link-btn { background: none; border: none; color: var(--colore-primario-scuro); cursor: pointer; text-decoration: underline; padding: 0; }
+
+/* --- 6. Elenco birre (card) --- */
+.griglia-birre {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+.card-birra {
+  background: var(--colore-card);
+  border: 1px solid var(--colore-bordo);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.card-birra:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.card-link { display: block; text-decoration: none; color: inherit; }
+.foto-card { width: 100%; height: 180px; object-fit: cover; display: block; background: #efe7d8; }
+.foto-mancante {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 4rem; opacity: .5;
+}
+.card-info { padding: .8rem 1rem 1rem; }
+.card-info h3 { margin: 0 0 .2rem; font-size: 1.1rem; }
+.sottotitolo { margin: 0; color: #6f6255; font-size: .9rem; }
+.riga-voti { margin: .4rem 0 0; }
+.n-voti { color: #6f6255; font-size: .85rem; }
+/* Autore della recensione (compare solo se la riga ha user_id) */
+.autore-recensione { font-weight: 600; margin-right: .5rem; }
+.nessun-voto { color: #9a8d7d; font-size: .85rem; font-style: italic; }
+.stelle { color: #e8a33d; letter-spacing: 2px; }
+.vuoto { color: #6f6255; font-style: italic; }
+
+/* Filtri ricerca */
+.filtri { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.2rem; }
+.filtri input[type="text"] { flex: 1 1 220px; }
+.filtri select { flex: 0 1 190px; }
+
+/* --- 7. Form --- */
+.form-birra, .form-login, .form-recensione fieldset, fieldset {
+  background: var(--colore-card);
+  border: 1px solid var(--colore-bordo);
+  border-radius: 12px;
+  padding: 1rem 1.2rem 1.2rem;
+  margin-bottom: 1.2rem;
+}
+form label { display: block; font-weight: 600; font-size: .92rem; margin-bottom: .8rem; }
+form input[type="text"], form input[type="number"], form input[type="date"],
+form input[type="password"],
+form textarea, form select, .filtri input, .filtri select {
+  width: 100%;
+  padding: .5rem .6rem;
+  margin-top: .25rem;
+  border: 1px solid var(--colore-bordo);
+  border-radius: 8px;
+  font: inherit;
+  background: #fffdf9;
+}
+form textarea { resize: vertical; }
+form small { display: block; font-weight: 400; color: #6f6255; margin-top: .2rem; }
+legend { font-weight: 700; padding: 0 .4rem; color: var(--colore-primario-scuro); }
+
+/* Form di accesso: colonna stretta, non serve la larghezza piena */
+.form-login { max-width: 420px; }
+
+/* Blocco autenticazione nella navbar (base.html): username + logout affiancati */
+.autenticazione { display: flex; align-items: center; gap: .6rem; }
+.nav-utente { color: #fff; font-size: .9rem; white-space: nowrap; }
+
+/* Righe multiple di campi affiancati */
+.riga-due  { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.riga-tre  { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+@media (max-width: 640px) {
+  .riga-due, .riga-tre { grid-template-columns: 1fr; }
+}
+.azioni-form { display: flex; gap: .7rem; margin-top: 1rem; }
+
+/* --- 7c. Campo colore: RANGE a 12 tacche della scala EBC ------------------
+   Il gradiente della pista arriva dal server via variabile CSS
+   --gradiente (costruita da palette.GRADIENTE): così il foglio di stile
+   non deve conoscere i singoli colori e resta un'unica fonte di verità
+   in app/palette.py. */
+.campo-colore { margin-bottom: .8rem; }
+
+.range-colore {
+  -webkit-appearance: none;      /* toglie lo stile di default del browser */
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin-top: .4rem;
+  border: 1px solid var(--colore-bordo);
+  border-radius: 8px;
+  background: var(--gradiente);  /* la pista colorata */
+  cursor: pointer;
+  outline: none;
+}
+/* Cursore: pallino bianco con bordo scuro (serve a entrambi i motori) */
+.range-colore::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--colore-testo);
+  box-shadow: 0 1px 3px rgba(0,0,0,.35);
+  cursor: pointer;
+}
+.range-colore::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--colore-testo);
+  box-shadow: 0 1px 3px rgba(0,0,0,.35);
+  cursor: pointer;
+}
+.range-colore::-moz-range-track {   /* la pista in Firefox */
+  background: var(--gradiente);
+  height: 14px;
+  border-radius: 8px;
+}
+.range-colore:focus-visible {
+  outline: 2px solid var(--colore-primario);
+  outline-offset: 2px;
+}
+
+/* Anteprima sotto il cursore: pallino + "EBC 25 — Medium Amber" */
+.anteprima-colore {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin-top: .5rem;
+  font-weight: 600;
+}
+.campioncino {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  border: 1px solid rgba(0,0,0,.3);
+  flex: 0 0 auto;             /* non si restringe dentro la flex */
+}
+/* Pallino più piccolo nella tabella del dettaglio */
+.tabella-dettagli .campioncino {
+  width: 1.1rem;
+  height: 1.1rem;
+  vertical-align: -2px;
+  margin-right: .3rem;
+}
+
+/* Birrificio: menu tendina e pulsante «+» affiancati sulla stessa riga.
+   Il select occupa tutta la larghezza disponibile, il pulsante resta
+   grande quanto basta (è un quadrato con il solo segno "+"). */
+.campo-birrificio { display: flex; gap: .5rem; align-items: stretch; }
+.campo-birrificio label { flex: 1 1 auto; margin-bottom: 0; }
+.campo-birrificio select { margin-top: .25rem; }
+.btn-piu {
+  flex: 0 0 auto;
+  align-self: flex-end;        /* allineato alla base, non in cima */
+  margin-top: .25rem;          /* stesso scarto del select sotto l'etichetta */
+  min-width: 2.6rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  font-weight: 700;
+  padding: .35rem .6rem;
+}
+
+/* --- 8. Foto / webcam --- */
+.box-foto .anteprima { margin-bottom: .7rem; }
+.box-foto img { max-width: 320px; max-height: 320px; border-radius: 10px; border: 1px solid var(--colore-bordo); display: block; }
+#video-webcam { width: 100%; max-width: 480px; border-radius: 10px; background: #000; margin-top: .6rem; }
+.pulsanti-foto { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.file-btn { cursor: pointer; }
+
+/* --- 7b. Varianti DESKTOP / MOBILE dei pulsanti foto -----------------------
+   Il breakpoint (640px) è lo stesso usato nella sezione 12 (navbar e
+   layout): "mobile" significa quindi la stessa cosa in tutto il sito.
+
+   Come funziona:
+     - .solo-desktop -> normale, ma SU MOBILE diventa display:none
+   (Il pulsante "Carica foto" NON ha più bisogno di una variante mobile:
+   è un input di tipo file e vale su tutti i dispositivi.)
+   Il pulsante marrone #btn-scatta ha in HTML l'attributo hidden (serve al
+   JS sul desktop: compare solo con la webcam aperta). Su mobile invece deve
+   stare SEMPRE visibile, perché è il pulsante della fotocamera: la regola
+   #btn-scatta[hidden] che segue annulla l'attributo. */
+@media (max-width: 640px) {
+  .solo-desktop { display: none; }
+  #btn-scatta { display: inline-block; }
+  /* Il blocco video/webcam non serve affatto sulla mobile */
+  #video-webcam { display: none; }
+}
+
+/* Pulsante file "grande e centrato": usato DENTRO la modale scansione
+   codici (vedi base.html), dove l'upload di una foto del codice è
+   un'azione principale. Eredita il look di .btn/.file-btn e aggiunge:
+     - display:block + margin auto -> centrato orizzontalmente
+     - padding/font più ampi       -> più grande degli altri pulsanti
+   width:fit-content + max-width  -> grande quanto il suo testo, ma non
+                                     oltrepassa mai il riquadro della modale */
+.file-btn-grande {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: .7rem auto 0;
+  padding: .8rem 1.6rem;
+  font-size: 1.1rem;
+  text-align: center;
+}
+.istruzioni { color: #6f6255; font-size: .9rem; }
+
+/* --- 9. Dettaglio birra --- */
+.testa-dettaglio { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.foto-grande img { max-width: 380px; width: 100%; border-radius: 12px; border: 1px solid var(--colore-bordo); }
+.foto-grande .foto-card { width: 380px; height: 380px; border-radius: 12px; }
+.info-principali { flex: 1 1 300px; }
+.pill {
+  display: inline-block; background: #efe7d8; border-radius: 999px;
+  padding: .15rem .8rem; font-size: .88rem; margin: .3rem 0;
+}
+.voto-grande { font-size: 1.15rem; }
+.voto-grande .stelle { font-size: 1.5rem; }
+.tabella-dettagli { width: 100%; border-collapse: collapse; background: var(--colore-card); border-radius: 10px; overflow: hidden; }
+.tabella-dettagli th, .tabella-dettagli td { padding: .55rem .8rem; border-bottom: 1px solid var(--colore-bordo); text-align: left; }
+.tabella-dettagli th { width: 220px; background: #faf5ec; font-weight: 600; }
+.descrizione { background: var(--colore-card); border: 1px solid var(--colore-bordo); border-radius: 10px; padding: .8rem 1rem; white-space: pre-wrap; }
+.permessi-nota { color: #6f6255; font-size: .9rem; font-style: italic; }
+
+/* --- 10. Recensioni + stelle radio --- */
+.lista-recensioni { list-style: none; padding: 0; }
+.recensione {
+  background: var(--colore-card);
+  border: 1px solid var(--colore-bordo);
+  border-radius: 10px;
+  padding: .7rem 1rem;
+  margin-bottom: .7rem;
+}
+.data-recensione { color: #9a8d7d; font-size: .82rem; margin-left: .5rem; }
+.testo-recensione { margin: .3rem 0 0; white-space: pre-wrap; }
+
+/*
+  Stelle radio (voto 1-5):
+  - i <input radio> vengono nascosti, i <label> diventano le stelle ★
+  - flex-direction: row-reverse fa apparire ★1 a sinistra e ★5 a destra
+  - le regole ~ illuminano la stella scelta e tutte quelle a sinistra
+*/
+.stelle-radio { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: .2rem; margin-bottom: .6rem; }
+.stelle-radio input { display: none; }
+.stelle-radio label { font-size: 2.2rem; color: #d9cfbe; cursor: pointer; margin: 0; padding: 0; }
+.stelle-radio input:checked ~ label,
+.stelle-radio label:hover,
+.stelle-radio label:hover ~ label { color: #e8a33d; }
+
+/* --- 11. Modale scansione codice --- */
+.modale {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem; z-index: 100;
+}
+.modale[hidden] { display: none; }
+.modale-contenuto {
+  background: #fff; border-radius: 14px; padding: 1.2rem;
+  max-width: 560px; width: 100%; max-height: 90vh; overflow: auto;
+}
+.modale-testa { display: flex; justify-content: space-between; align-items: center; }
+.modale-testa h2 { margin: 0; border: none; }
+#reader { min-height: 40px; margin: .6rem 0; }
+.alternativa { font-size: .9rem; color: #6f6255; }
+
+/* --- 11b. Modale FULLSCREEN (classe .modale-fullscreen) -------------------
+   Stessa struttura della modale scansione, ma il riquadro bianco occupa
+   TUTTO lo schermo invece di essere centrato con max-width 560px:
+   serve per il form "Nuovo birrificio", dove campi e pulsanti devono
+   avere più spazio (soprattutto su mobile). */
+.modale-fullscreen { padding: 0; align-items: stretch; }
+.modale-fullscreen .modale-contenuto {
+  max-width: none;
+  max-height: none;
+  height: 100%;
+  border-radius: 0;
+  padding: 1.2rem 1.2rem 2rem;
+  overflow: auto;
+}
+
+
+/* =============================================================================
+   12. MOBILE (larghezza <= 640px) — TRE PULSANTI IN LINEA
+   -----------------------------------------------------------------------------
+   La barra in alto si ridisegna su due righe:
+     riga 1 -> il logo
+     riga 2 -> I TRE PULSANTI:  Elenco | + Nuova birra | Scansiona codice
+               affiancati su UNA SOLA riga, tutti larghi uguali (1/3 ciascuno)
+               e con lo stesso aspetto bianco del pulsante "Scansiona codice".
+   ========================================================================== */
+@media (max-width: 640px) {
+  .contenitore { padding: .9rem; }
+
+  .navbar {
+    flex-direction: column;      /* logo sopra, pulsanti sotto */
+    align-items: stretch;
+    gap: .6rem;
+    padding: .7rem .9rem;
+  }
+  .navbar .logo { text-align: center; }
+  /* Il blocco auth è a tutta larghezza nel header a colonna: si centra
+     invece di restare incollato a sinistra */
+  .autenticazione { justify-content: center; }
+
+  .navbar nav {
+    flex-wrap: nowrap;           /* i tre pulsanti restano su una riga */
+    gap: .4rem;
+    width: 100%;
+  }
+
+  /* Le tre voci diventano PULSANTI bianchi, tutti larghi uguali.
+     Specificità uguale alle regole della navbar (scritte sopra) ma
+     posizionate in fondo: in caso di parità vince quest'ultima. */
+  .navbar nav > a,
+  .navbar nav > button {
+    flex: 1 1 0;                 /* un terzo ciascuno, crescono insieme */
+    margin: 0;
+    padding: .55rem .15rem;
+    background: #fff;
+    color: var(--colore-testo);
+    border: 1px solid var(--colore-bordo);
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: .8rem;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .navbar nav > a:hover,
+  .navbar nav > button:hover { background: #f1e9db; }
+
+  /* Su schermi stretti l'emoji occupa spazio: la si nasconde (era in
+     .icona-nav) così "Scansiona codice" ha più probabilità di stare
+     su una riga sola dentro il suo pulsante. */
+  .icona-nav { display: none; }
+}

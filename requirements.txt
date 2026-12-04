@@ -1,0 +1,52 @@
+# =============================================================================
+# lattinedibirra / requirements.txt
+# Dipendenze Python di TUTTO il progetto (webapp + image-service).
+# Ogni voce è commentata con il suo scopo: leggere qui per capire a cosa serve
+# ciascuna libreria prima di installarne di nuove.
+# =============================================================================
+
+# --- Webapp ---
+# FastAPI: micro-framework web. Gestisce rotte HTTP, validazione, API JSON.
+fastapi>=0.115
+
+# Uvicorn: server ASGI che "esegue" l'applicazione FastAPI (il web server).
+# [standard] aggiunge le ottimizzazioni consigliate (uvloop, httptools).
+uvicorn[standard]>=0.30
+
+# Jinja2: motore di template HTML. FastAPI lo usa per le pagine server-rendered
+# (il server compila il template con i dati e manda l'HTML già pronto).
+jinja2>=3.1
+
+# python-multipart: abilita la ricezione di form con "multipart/form-data",
+# necessario per l'upload dei file foto dalle pagine HTML.
+python-multipart>=0.0.9
+
+# python-dotenv: carica le variabili dal file .env quando si esegue l'app
+# in locale (fuori da Docker, dove compose fa già da .env loader).
+python-dotenv>=1.0
+
+# --- Database ---
+# psycopg (v3): driver ufficiale per PostgreSQL. [binary] installa i binari
+# precompilati (niente compilazione C durante pip install).
+psycopg[binary]>=3.2
+
+# --- Comunicazione tra servizi ---
+# httpx: client HTTP asincrono usato dalla webapp per inviare le foto
+# all'image-service (alternativa moderna a requests, compatibile async).
+httpx>=0.27
+
+# --- Elaborazione immagini (image-service) ---
+# Pillow: libreria per leggere/scrivere immagini. Usata per ridimensionare
+# e convertire le foto in WebP. È la dipendenza "pesante" del progetto.
+Pillow>=10.4
+
+# --- Lettura codici a barre / QR (webapp) ---
+# pyzbar: wrapper Python di libzbar. Legge EAN-13/8, UPC, Code128, QR e
+# decine di altri symbology da un'immagine. Usato da POST /api/codice per
+# leggere la foto del codice caricata nella modale di scansione.
+# ATTENZIONE: richiede la libreria NATIVA libzbar0, installata nel
+# Dockerfile (apt-get install libzbar0) — senza non parte.
+# NOTA: non serve opencv-python (come suggeriscono molti tutorial: lì serve
+# solo per disegnare un rettangolo e mostrare l'immagine). pyzbar lavora
+# direttamente su un'immagine Pillow, che già c'è.
+pyzbar>=0.1.9

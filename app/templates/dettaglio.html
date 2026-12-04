@@ -1,0 +1,154 @@
+{# =============================================================================
+  lattinedbirra / app/templates/dettaglio.html
+  Scheda di una singola birra: foto, dati anagrafici, recensioni.
+
+  Riceve dalla rotta GET /birra/{id}:
+    birra           -> tutti i dati della birra (+ nomi correlate, media voti)
+    recensioni      -> lista recensioni (più recente prima)
+    puo_modificare  -> bool: se true mostrano i pulsanti di modifica.
+                       Calcolato in routes/pages.py con l'utente loggato:
+                       admin, oppure il creatore della singola birra.
+  #}
+{% extends "base.html" %}
+{% from "_macro_stelle.html" import stelle %}
+
+{% block title %}{{ birra.nome }} — Lattine di Birra{% endblock %}
+
+{% block content %}
+<article class="dettaglio">
+
+  {# --- Intestazione: foto grande + titolo + azioni --- #}
+  <div class="testa-dettaglio">
+    <div class="foto-grande">
+      {% if birra.foto_path %}
+        <img src="{{ birra.foto_path }}" alt="Foto di {{ birra.nome }}">
+      {% else %}
+        <div class="foto-card foto-mancante" aria-hidden="true">🍺</div>
+      {% endif %}
+    </div>
+
+    <div class="info-principali">
+      <h1>{{ birra.nome }}</h1>
+      <p class="sottotitolo">
+        {{ birra.birrificio or "Birrificio sconosciuto" }}
+        {% if birra.citta %} · {{ birra.citta }}{% endif %}
+        {% if birra.nazione %} · {{ birra.nazione }}{% endif %}
+      </p>
+      {% if birra.stile %}
+        <p class="pill">{{ birra.stile }}{% if birra.stile_ebc %} · EBC {{ birra.stile_ebc }}{% endif %}</p>
+      {% endif %}
+
+      {# Media voti: stelle grandi + quante recensioni ha ricevuto #}
+      <p class="voto-grande">
+        {% if birra.n_recensioni > 0 %}
+          {{ stelle(birra.media_voti) }}
+          <span>{{ '%.1f' | format(birra.media_voti) }} / 5
+                ({{ birra.n_recensioni }} recensioni)</span>
+        {% else %}
+          <span class="nessun-voto">Ancora non recensita</span>
+        {% endif %}
+      </p>
+
+      {# Pulsanti modifica: mostrati SOLO se puo_modificare è true #}
+      {% if puo_modificare %}
+        <p class="azioni-birra">
+          <a class="btn" href="/birra/{{ birra.id }}/modifica">✎ Modifica</a>
+        </p>
+      {% else %}
+        <p class="permessi-nota">Puoi aggiungere voto e commento, ma non modificare i dati.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {# --- Scheda tecnica: i campi comuni della birra --- #}
+  <h2>Dettagli</h2>
+  <table class="tabella-dettagli">
+    <tbody>
+      <tr><th>Codice a barre / QR</th>
+          <td>{% if birra.codice %}<code>{{ birra.codice }}</code>{% else %}—{% endif %}</td></tr>
+      <tr><th>Gradazione (ABV)</th>
+          <td>{% if birra.abv %}{{ birra.abv }} %{% else %}—{% endif %}</td></tr>
+      <tr><th>Colore</th>
+        <td>
+          {# colore_hex restituisce "" se dal testo non si ricava un EBC
+             (es. un vecchio valore libero): in quel caso niente pallino #}
+          {% if birra.colore and colore_hex(birra.colore) %}
+            <span class="campioncino"
+                  style="background: {{ colore_hex(birra.colore) }}"></span>
+            {{ birra.colore }}{% if colore_nome(birra.colore) %}
+              — {{ colore_nome(birra.colore) }}{% endif %}
+          {% else %}
+            {{ birra.colore or "—" }}
+          {% endif %}
+        </td>
+      </tr>
+      <tr><th>Formato lattina</th><td>{{ birra.formato or "—" }}</td></tr>
+      <tr><th>Location</th><td>{{ birra.location or "—" }}</td></tr>
+      <tr><th>Data acquisto</th>
+          <td>{% if birra.data_acquisto %}{{ birra.data_acquisto.strftime('%d/%m/%Y') }}{% else %}—{% endif %}</td></tr>
+      <tr><th>Prezzo acquisto</th>
+          <td>{% if birra.prezzo_acquisto %}{{ '%.2f' | format(birra.prezzo_acquisto) }} €{% else %}—{% endif %}</td></tr>
+    </tbody>
+  </table>
+
+  {% if birra.descrizione %}
+    <h2>Descrizione</h2>
+    <p class="descrizione">{{ birra.descrizione }}</p>
+  {% endif %}
+
+  {# =============================================================================
+     RECENSIONI: elenco + form di inserimento (voto a stelle + commento).
+     È l'unica azione prevista per chi non ha permessi di modifica
+     (requisito), ma con AUTH_MODE attivo richiede il LOGIN: se manca,
+     il POST viene rimandato a /login e qui si torna con next=. Il voto
+     viene salvato con l'autore (reviews.user_id).
+     #}
+  <h2>Recensioni ({{ recensioni | length }})</h2>
+
+  <form class="form-recensione" method="post" action="/birra/{{ birra.id }}/recensione">
+    <fieldset>
+      <legend>Aggiungi la tua recensione</legend>
+
+      {# Voto: 5 radio button. Il CSS in stelle-radio nasconde i box e
+         disegna ★; la selezione si illumina da sinistra (vedi style.css). #}
+      <div class="stelle-radio" role="radiogroup" aria-label="Voto da 1 a 5 stelle">
+        <input type="radio" name="voto" id="v5" value="5" required><label for="v5" title="5 stelle">★</label>
+        <input type="radio" name="voto" id="v4" value="4"><label for="v4" title="4 stelle">★</label>
+        <input type="radio" name="voto" id="v3" value="3"><label for="v3" title="3 stelle">★</label>
+        <input type="radio" name="voto" id="v2" value="2"><label for="v2" title="2 stelle">★</label>
+        <input type="radio" name="voto" id="v1" value="1"><label for="v1" title="1 stella">★</label>
+      </div>
+
+      <label for="commento">Commento
+        <textarea id="commento" name="commento" rows="3"
+                  placeholder="Come era? Ricorda di…"></textarea>
+      </label>
+
+      <button type="submit" class="btn btn-primario">Pubblica recensione</button>
+    </fieldset>
+  </form>
+
+  {# --- Elenco recensioni esistenti --- #}
+  {% if recensioni %}
+    <ul class="lista-recensioni">
+      {% for r in recensioni %}
+      <li class="recensione">
+        <p class="riga-voti">
+          {{ stelle(r.voto) }}
+          {# Chi ha recensito: username solo se la recensione ha un
+             user_id (quelle scritte PRIMA del login non l'hanno) #}
+          {% if r.username %}<span class="autore-recensione">👤 {{ r.username }}</span>{% endif %}
+          <span class="data-recensione">
+            {{ r.created_at.strftime('%d/%m/%Y %H:%M') }}
+          </span>
+        </p>
+        {% if r.commento %}<p class="testo-recensione">{{ r.commento }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="vuoto">Nessuna recensione per ora: sii il primo a votarla!</p>
+  {% endif %}
+
+</article>
+{% endblock %}

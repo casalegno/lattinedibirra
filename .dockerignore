@@ -1,0 +1,13 @@
+# File/esclusi dalla build dell'immagine Docker (non servono dentro)
+.git
+.gitignore
+.env
+.env.example
+data/foto/*
+!data/foto/.gitkeep
+__pycache__
+*.pyc
+.venv
+venv
+.vscode
+README.md
